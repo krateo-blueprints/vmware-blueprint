@@ -1,5 +1,4 @@
-# Invented values for the checks. No image with this digest exists.
-operatorImage: registry.example.com/vm-operator:v1.10.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+# Invented values for the checks.
 vcenter:
   address: vcenter.example.com
   loginSecret: vcenter-login

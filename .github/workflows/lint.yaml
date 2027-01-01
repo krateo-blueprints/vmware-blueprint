@@ -60,6 +60,12 @@ jobs:
             --api-versions cns.vmware.com/v1alpha2/StoragePolicyUsage --api-versions imageregistry.vmware.com/v1alpha1/ClusterContentLibraryItem \
             > "$RUNNER_TEMP/render.yaml"
 
+      - name: The operator image is declared as it is used
+        if: matrix.chart == 'vm-operator'
+        run: |
+          image="$(grep -o 'ghcr.io/krateo-blueprints/vm-operator:[^" ]*' "$RUNNER_TEMP/render.yaml")"
+          grep -qF "    $image" "$BLUEPRINT/chart/Chart.yaml" || { echo "::error::krateo.io/images doesn't name $image"; exit 1; }
+
       - name: The Marketplace annotations match the vocabulary and the render
         run: |
           set -euo pipefail

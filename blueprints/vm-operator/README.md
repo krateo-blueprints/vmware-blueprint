@@ -9,13 +9,7 @@ real vCenter ([what is open](../../docs/not-tested.md)).
 ## What must exist first
 
 1. **cert-manager** in the cluster. It issues the certificate with which the Kubernetes API reaches the operator.
-2. **The operator image.** The vendor publishes none. Build it and push it to a registry that the cluster can read:
-   ```
-   docker build -t registry.example.com/vm-operator:v1.10.0 image/
-   docker push registry.example.com/vm-operator:v1.10.0
-   ```
-   Enter it with the digest that `docker push` prints.
-3. **The namespace and vCenter's login**, in a Secret. The form takes only its name:
+2. **The namespace and vCenter's login**, in a Secret. The form takes only its name:
    ```
    kubectl create namespace vmware-system-vmop
    read -r VC_USER; read -rs VC_PASSWORD
@@ -23,12 +17,23 @@ real vCenter ([what is open](../../docs/not-tested.md)).
    ```
    Use an account of its own, with rights only in the folder, resource pool, network, datastores and content library used here. When you change the
    Secret, the operator takes the new login by itself.
-4. **vCenter's certificate authority**, unless a public one signed the certificate:
+3. **vCenter's certificate authority**, unless a public one signed the certificate:
    ```
    kubectl -n vmware-system-vmop create configmap vcenter-ca --from-file=ca.crt=vcenter-ca.pem
    ```
-5. **In vCenter:** a folder and a resource pool for these machines, a storage policy, a network with DHCP whose name has only small letters, digits
+4. **In vCenter:** a folder and a resource pool for these machines, a storage policy, a network with DHCP whose name has only small letters, digits
    and hyphens, and a content library with OVF or OVA images that contain cloud-init and VMware Tools.
+
+## The operator image
+
+The vendor publishes none, so this repository builds one from the vendor's source without changes
+([Dockerfile](../../image/Dockerfile)) and the blueprint uses it. If your cluster may only read your own registry, copy it there, or build it yourself,
+and enter it with its digest:
+
+```
+docker build -t registry.example.com/vm-operator:v1.10.0 image/
+docker push registry.example.com/vm-operator:v1.10.0
+```
 
 ## Finding the ids
 
@@ -49,7 +54,7 @@ The commands print `ResourcePool:resgroup-12`; enter the part after the colon.
 
 | Field | Meaning |
 |---|---|
-| Operator image | with its digest |
+| Operator image | only for your own copy, with its digest. Empty: the image of this repository |
 | vCenter | address, port, name of the Secret with the login, name of the ConfigMap with the certificate authority |
 | Where the machines go | datacenter, cluster, resource pool, folder, storage policy, network. All teams share them |
 | Images | the name people enter, the library item, its version. **For every machine the operator accepts the licence terms inside the image by itself**, so offer only images whose terms you accept |
