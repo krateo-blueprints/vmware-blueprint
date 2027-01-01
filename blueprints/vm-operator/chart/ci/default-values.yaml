@@ -1,0 +1,19 @@
+# Invented values for the checks. No image with this digest exists.
+operatorImage: registry.example.com/vm-operator:v1.10.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+vcenter:
+  address: vcenter.example.com
+  loginSecret: vcenter-login
+  certificateConfigMap: vcenter-ca
+placement:
+  datacenter: datacenter-3
+  cluster: domain-c9
+  resourcePool: resgroup-12
+  folder: group-v42
+  storagePolicy: 11111111-2222-3333-4444-555555555555
+  network: vm-network
+images:
+  - name: ubuntu-24-04
+    libraryItem: 66666666-7777-8888-9999-000000000000
+namespaces:
+  - team-a
+  - team-b

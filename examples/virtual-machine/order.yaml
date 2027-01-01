@@ -1,0 +1,12 @@
+apiVersion: composition.krateo.io/v0-1-0 # the chart's version, dots as dashes
+kind: VmwareVirtualMachine
+metadata:
+  name: my-machine
+  namespace: team-a
+spec:
+  image: ubuntu-24-04
+  size: small
+  diskGiB: 20
+  poweredOn: true
+  # Put your own public key here. Nobody has the private half of this one.
+  sshPublicKey: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA person@example.com

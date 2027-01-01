@@ -1,0 +1,81 @@
+{{- /*
+Runs before Helm deletes anything. Zones and image records carry a finalizer that only the running operator removes, and a machine
+whose operator is gone can't be deleted any more. So: no deletion while machines exist, then zones and records first.
+*/ -}}
+{{- $image := "registry.k8s.io/kubectl:v1.37.0@sha256:5ed410ebac5dc976cc717098994dcdb29bbbd38f6bd65f582311f5be4ba719cf" }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vmware-system-vmop-cleanup
+  labels:
+    {{- include "vmop.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: vmware-system-vmop-cleanup
+  labels:
+    {{- include "vmop.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [vmoperator.vmware.com]
+    resources: [virtualmachines]
+    verbs: [get, list, watch]
+  - apiGroups: [topology.tanzu.vmware.com]
+    resources: [zones]
+    verbs: [get, list, watch, delete]
+  - apiGroups: [imageregistry.vmware.com]
+    resources: [clustercontentlibraryitems]
+    verbs: [get, list, watch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: vmware-system-vmop-cleanup
+  labels:
+    {{- include "vmop.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: vmware-system-vmop-cleanup
+subjects:
+  - kind: ServiceAccount
+    name: vmware-system-vmop-cleanup
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: vmware-system-vmop-cleanup
+  labels:
+    app.kubernetes.io/name: vm-operator-cleanup
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+  annotations:
+    helm.sh/hook: pre-delete
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vm-operator-cleanup
+    spec:
+      restartPolicy: Never
+      serviceAccountName: vmware-system-vmop-cleanup
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Fails after 20 seconds while a machine exists. Succeeds at once when there is none.
+        - name: no-machines-left
+          image: {{ $image }}
+          args: [wait, --for=delete, virtualmachines.v1alpha5.vmoperator.vmware.com, --all, --all-namespaces, --timeout=20s]
+          {{- include "vmop.cleanupContainer" . | nindent 10 }}
+      containers:
+        - name: zones-and-images
+          image: {{ $image }}
+          args: [delete, "zones.v1alpha1.topology.tanzu.vmware.com,clustercontentlibraryitems.v1alpha1.imageregistry.vmware.com", --all-namespaces, --selector=app.kubernetes.io/name=vm-operator, --ignore-not-found, --wait, --timeout=180s]
+          {{- include "vmop.cleanupContainer" . | nindent 10 }}

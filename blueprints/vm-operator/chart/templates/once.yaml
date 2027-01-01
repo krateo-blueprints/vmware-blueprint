@@ -1,0 +1,36 @@
+{{- /*
+One operator per cluster: definitions, webhooks and the capabilities ConfigMap have fixed names, and two operators would both act
+on every machine. Any Deployment of the operator counts, also one from the vendor's manifest. `helm template` sees no cluster.
+*/ -}}
+{{- $me := printf "%s/%s" .Release.Namespace .Release.Name }}
+{{- range (lookup "apps/v1" "Deployment" "" "").items }}
+{{- $labels := .metadata.labels | default dict }}
+{{- if or (eq (index $labels "app.kubernetes.io/name" | default "") "vm-operator") (eq .metadata.name "vmware-system-vmop-controller-manager") }}
+{{- $a := .metadata.annotations | default dict }}
+{{- $owner := printf "%s/%s" (index $a "meta.helm.sh/release-namespace" | default "unknown") (index $a "meta.helm.sh/release-name" | default "unknown") }}
+{{- if ne $owner $me }}
+{{- fail "VM Operator already runs in this cluster. One is enough for the whole cluster, and it can serve one vCenter only. Add your namespaces to the existing one and delete this order." }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $names := dict }}
+{{- range .Values.images }}
+{{- if hasKey $names .name }}{{ fail "Two images have the same name. Give each image a name of its own." }}{{ end }}
+{{- $_ := set $names .name true }}
+{{- end }}
+{{- if ne (len .Values.namespaces) (len (uniq .Values.namespaces)) }}{{ fail "A namespace is in the list twice. Enter each namespace once." }}{{ end }}
+{{- if lookup "v1" "Namespace" "" .Release.Namespace }}
+{{- range .Values.namespaces }}
+{{- if not (lookup "v1" "Namespace" "" .) }}{{ fail "A namespace in the list doesn't exist. Create it first, then add it here." }}{{ end }}
+{{- end }}
+{{- if include "vmop.served" (dict "root" $ "crd" "virtualmachines.vmoperator.vmware.com" "api" "vmoperator.vmware.com/v1alpha5/VirtualMachine") }}
+{{- range (lookup "vmoperator.vmware.com/v1alpha5" "VirtualMachine" "" "").items }}
+{{- if not (has .metadata.namespace $.Values.namespaces) }}{{ fail "A virtual machine exists in a namespace that is no longer in the list. Delete the machines there first, or put the namespace back. Without it nobody could change or delete them." }}{{ end }}
+{{- if and .spec.storageClass (eq .spec.storageClass (include "vmop.storageClass" $)) }}
+{{- with lookup "storage.k8s.io/v1" "StorageClass" "" (include "vmop.storageClass" $) }}
+{{- if ne (index (.parameters | default dict) "storagePolicyID" | default "") ($.Values.placement.storagePolicy | default "") }}{{ fail "The storage policy can't change while machines exist. Put the old id back, or delete the machines first." }}{{ end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

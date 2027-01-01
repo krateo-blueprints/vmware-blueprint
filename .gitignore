@@ -1,0 +1,6 @@
+*.tgz
+.DS_Store
+*.log
+kubeconfig
+__pycache__/
+*.pyc

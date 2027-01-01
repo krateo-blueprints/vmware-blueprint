@@ -1,0 +1,59 @@
+# The operator image, built from the vendor's release without changes. A pull request only builds it. Publishing is a manual run on main
+# with the tag to write: the vendor's version and a number of our own, for example v1.10.0-1. The chart then names the new digest.
+name: image
+
+on:
+  pull_request:
+    paths:
+      - "image/**"
+      - ".github/workflows/image.yaml"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to publish, vX.Y.Z-N"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag belongs to this Dockerfile, is new, and comes from main
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::publish from main only"; exit 1; }
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]] || { echo "::error::the tag is not vX.Y.Z-N"; exit 1; }
+          grep -qx "ARG VERSION=${TAG%-*}" image/Dockerfile || { echo "::error::image/Dockerfile builds another version"; exit 1; }
+          image="$GITHUB_REPOSITORY_OWNER/vm-operator"
+          # Before the first publication there is no such package, and then no token either.
+          token="$(curl -s "https://ghcr.io/token?scope=repository:$image:pull" | jq -r '.token // ""')"
+          code="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" -H 'Accept: application/vnd.oci.image.index.v1+json' "https://ghcr.io/v2/$image/manifests/$TAG")"
+          [ "$code" != 200 ] || { echo "::error::$TAG exists already, take the next number"; exit 1; }
+
+  build:
+    if: github.event_name == 'pull_request'
+    needs: check
+    permissions:
+      contents: read
+      packages: read
+    uses: krateo-platformops/.github/.github/workflows/component-image-build.yaml@02a7e4c291d570d1b1181fcd0b86b460c18b19e3 # 3.25.2
+    with:
+      modules: '[{"mod":"vm-operator","context":"image"}]'
+      push: false
+
+  publish:
+    if: github.event_name == 'workflow_dispatch'
+    needs: check
+    permissions:
+      contents: read
+      packages: write
+    uses: krateo-platformops/.github/.github/workflows/component-image-build.yaml@02a7e4c291d570d1b1181fcd0b86b460c18b19e3 # 3.25.2
+    with:
+      modules: '[{"mod":"vm-operator","context":"image"}]'
+      version: ${{ inputs.tag }}

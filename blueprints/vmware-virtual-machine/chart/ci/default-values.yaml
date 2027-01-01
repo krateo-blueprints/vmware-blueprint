@@ -1,0 +1,3 @@
+# Invented values for the checks. Nobody has the private half of this key.
+image: ubuntu-24-04
+sshPublicKey: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA person@example.com

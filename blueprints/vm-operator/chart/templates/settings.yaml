@@ -1,0 +1,53 @@
+{{- $v := .Values.vcenter }}
+{{- $p := .Values.placement }}
+# Where the operator finds vCenter. On VMware's platform vCenter writes this.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vsphere.provider.config.vmoperator.vmware.com
+  labels:
+    {{- include "vmop.labels" . | nindent 4 }}
+data:
+  VcPNID: {{ required "Enter vCenter's address, for example vcenter.example.com." $v.address | quote }}
+  VcPort: {{ $v.port | quote }}
+  VcCredsSecretName: {{ required "Enter the name of the Secret that holds vCenter's login." $v.loginSecret | quote }}
+  Datacenter: {{ required "Enter the id of the datacenter, for example datacenter-3." $p.datacenter | quote }}
+  ResourcePool: {{ required "Enter the id of the resource pool, for example resgroup-12." $p.resourcePool | quote }}
+  Folder: {{ required "Enter the id of the folder for the machines, for example group-v42." $p.folder | quote }}
+  StorageClassRequired: "true"
+  UseInventoryAsContentSource: "false"
+  InsecureSkipTLSVerify: {{ $v.skipCertificateCheck | quote }}
+  {{- if $v.certificateConfigMap }}
+  CAFilePath: /etc/vmware/wcp/tls/vmca.pem
+  {{- end }}
+---
+# The operator reads this ConfigMap for every machine. It has no entries, because addresses and name servers come from DHCP.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vmoperator-network-config
+  labels:
+    {{- include "vmop.labels" . | nindent 4 }}
+data: {}
+---
+# The operator exits at start without this ConfigMap. Name and namespace are fixed in its code.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wcp-cluster-capabilities
+  namespace: kube-system
+  labels:
+    {{- include "vmop.labels" . | nindent 4 }}
+data:
+  MultipleCL_For_TKG_Supported: "false"
+---
+# Stands for the storage policy. Only the operator uses it: no volume can be made with it.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: {{ include "vmop.storageClass" . }}
+  labels:
+    {{- include "vmop.labels" . | nindent 4 }}
+provisioner: kubernetes.io/vsphere-volume
+parameters:
+  storagePolicyID: {{ required "Enter the id of the storage policy, for example 11111111-2222-3333-4444-555555555555." $p.storagePolicy | quote }}

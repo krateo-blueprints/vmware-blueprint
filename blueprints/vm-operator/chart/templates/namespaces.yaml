@@ -1,0 +1,104 @@
+{{- /* What VMware's platform would prepare in each namespace where machines are allowed, and the images. */ -}}
+{{- $p := .Values.placement }}
+{{- $cluster := required "Enter the id of the cluster of ESXi servers, for example domain-c9." $p.cluster }}
+{{- $network := required "Enter the name of the network for the machines, for example vm-network." $p.network }}
+{{- $class := include "vmop.storageClass" . }}
+{{- if include "vmop.served" (dict "root" $ "crd" "availabilityzones.topology.tanzu.vmware.com" "api" "topology.tanzu.vmware.com/v1alpha1/AvailabilityZone") }}
+---
+apiVersion: topology.tanzu.vmware.com/v1alpha1
+kind: AvailabilityZone
+metadata:
+  name: vmware
+  labels:
+    {{- include "vmop.labels" . | nindent 4 }}
+spec:
+  clusterComputeResourceMoIDs:
+    - {{ $cluster | quote }}
+  {{- with .Values.namespaces }}
+  namespaces:
+    {{- range . }}
+    {{ . | quote }}:
+      folderMoId: {{ $p.folder | quote }}
+      poolMoIDs:
+        - {{ $p.resourcePool | quote }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- $zones := include "vmop.served" (dict "root" $ "crd" "zones.topology.tanzu.vmware.com" "api" "topology.tanzu.vmware.com/v1alpha1/Zone") }}
+{{- $usages := include "vmop.served" (dict "root" $ "crd" "storagepolicyusages.cns.vmware.com" "api" "cns.vmware.com/v1alpha2/StoragePolicyUsage") }}
+{{- range .Values.namespaces }}
+---
+# The operator allows a storage class in a namespace only when a quota names it. Zero, because machines don't count here.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: {{ $class }}
+  namespace: {{ . | quote }}
+  labels:
+    {{- include "vmop.labels" $ | nindent 4 }}
+spec:
+  hard:
+    {{ $class }}.storageclass.storage.k8s.io/requests.storage: "0"
+{{- if $zones }}
+---
+apiVersion: topology.tanzu.vmware.com/v1alpha1
+kind: Zone
+metadata:
+  name: vmware
+  namespace: {{ . | quote }}
+  labels:
+    {{- include "vmop.labels" $ | nindent 4 }}
+  annotations:
+    {{- include "vmop.keepUntilCleanup" $ | nindent 4 }}
+    # The chart vmware-virtual-machine reads the network for new machines here.
+    vmware.krateo.io/network: {{ $network | quote }}
+spec:
+  availabilityZoneReference:
+    apiVersion: topology.tanzu.vmware.com/v1alpha1
+    name: vmware
+  managedVMs:
+    folderMoID: {{ $p.folder | quote }}
+    poolMoIDs:
+      - {{ $p.resourcePool | quote }}
+{{- end }}
+{{- if $usages }}
+---
+apiVersion: cns.vmware.com/v1alpha2
+kind: StoragePolicyUsage
+metadata:
+  name: {{ $class }}-vm-usage
+  namespace: {{ . | quote }}
+  labels:
+    {{- include "vmop.labels" $ | nindent 4 }}
+spec:
+  storagePolicyId: {{ $p.storagePolicy | quote }}
+  storageClassName: {{ $class }}
+  resourceApiGroup: vmoperator.vmware.com
+  resourceKind: VirtualMachine
+  resourceExtensionName: vmservice.cns.vsphere.vmware.com
+{{- end }}
+{{- end }}
+{{- if include "vmop.served" (dict "root" $ "crd" "clustercontentlibraryitems.imageregistry.vmware.com" "api" "imageregistry.vmware.com/v1alpha1/ClusterContentLibraryItem") }}
+{{- range .Values.images }}
+---
+# The operator makes the image vmi-{{ .name }} from this record and reads its contents from vCenter.
+apiVersion: imageregistry.vmware.com/v1alpha1
+kind: ClusterContentLibraryItem
+metadata:
+  name: {{ printf "clitem-%s" .name | quote }}
+  labels:
+    {{- include "vmop.labels" $ | nindent 4 }}
+  annotations:
+    {{- include "vmop.keepUntilCleanup" $ | nindent 4 }}
+spec:
+  uuid: {{ .libraryItem | quote }}
+status:
+  name: {{ .name | quote }}
+  type: OVF
+  contentVersion: {{ .version | default 1 | int64 | quote }}
+  securityCompliance: true
+  conditions:
+    - type: Ready
+      status: "True"
+{{- end }}
+{{- end }}
