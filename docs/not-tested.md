@@ -8,7 +8,7 @@ timestamp: 2027-01-01T00:00:00+00:00
 ---
 # Not tested
 
-On 1 January 2027 both charts ran through Krateo in a test cluster against the simulated vCenter `vcsim`, with VM Operator 1.10.0: set up the operator,
+On 1 January 2027 the published charts 0.1.1 ran through Krateo in a test cluster against the simulated vCenter `vcsim`, with VM Operator 1.10.0: set up the operator,
 order two machines with the same name, refuse wrong orders, switch off, resize, switch on, delete, remove the operator and set it up again. All checks
 passed. **They have never run against a real vCenter.**
 
