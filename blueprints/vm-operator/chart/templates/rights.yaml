@@ -1,0 +1,192 @@
+{{- /*
+Less than the vendor's manifest grants; docs/rights.md compares the two. The operator can watch either one namespace or all, so
+reading covers the whole cluster (never Secrets), and writing only the namespaces in the list.
+*/ -}}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vmware-system-vmop
+  labels:
+    {{- include "vmop.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: vmware-system-vmop-read
+  labels:
+    {{- include "vmop.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [namespaces, nodes, resourcequotas, services, endpoints, persistentvolumeclaims]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [create, patch]
+  - apiGroups: [storage.k8s.io]
+    resources: [storageclasses]
+    verbs: [get, list, watch]
+  - apiGroups: [admissionregistration.k8s.io]
+    resources: [validatingwebhookconfigurations]
+    verbs: [get, list, watch]
+  - apiGroups: [topology.tanzu.vmware.com]
+    resources: [availabilityzones, zones]
+    verbs: [get, list, watch]
+  - apiGroups: [cns.vmware.com]
+    resources: [cnsnodevmattachments, cnsregistervolumes, storagepolicyquotas, storagepolicyusages]
+    verbs: [get, list, watch]
+  - apiGroups: [infra.vmware.com]
+    resources: [storagepolicies]
+    verbs: [get, list, watch]
+  - apiGroups: [imageregistry.vmware.com]
+    resources: [contentlibraryitems, clustercontentlibraryitems]
+    verbs: [get, list, watch]
+  - apiGroups: [vmoperator.vmware.com]
+    resources:
+      - clustervirtualmachineimages
+      - virtualmachineclasses
+      - virtualmachineclassinstances
+      - virtualmachineimagecaches
+      - virtualmachineimages
+      - virtualmachinepublishrequests
+      - virtualmachines
+      - virtualmachineservices
+      - virtualmachinesetresourcepolicies
+      - virtualmachinesnapshots
+      - virtualmachinewebconsolerequests
+      - webconsolerequests
+    verbs: [get, list, watch]
+  # The images are for the whole cluster, so these two rights are too.
+  - apiGroups: [imageregistry.vmware.com]
+    resources: [clustercontentlibraryitems]
+    verbs: [patch, update]
+  - apiGroups: [vmoperator.vmware.com]
+    resources: [clustervirtualmachineimages, clustervirtualmachineimages/status]
+    verbs: [create, patch, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: vmware-system-vmop-read
+  labels:
+    {{- include "vmop.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: vmware-system-vmop-read
+subjects:
+  - kind: ServiceAccount
+    name: vmware-system-vmop
+    namespace: {{ .Release.Namespace }}
+---
+# Its settings, vCenter's login and the certificate.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: vmware-system-vmop-settings
+  labels:
+    {{- include "vmop.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [configmaps, secrets]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: vmware-system-vmop-settings
+  labels:
+    {{- include "vmop.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: vmware-system-vmop-settings
+subjects:
+  - kind: ServiceAccount
+    name: vmware-system-vmop
+    namespace: {{ .Release.Namespace }}
+---
+# The capabilities ConfigMap has a fixed place in kube-system. A watch can't be limited to one name.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: vmware-system-vmop-capabilities
+  namespace: kube-system
+  labels:
+    {{- include "vmop.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: vmware-system-vmop-capabilities
+  namespace: kube-system
+  labels:
+    {{- include "vmop.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: vmware-system-vmop-capabilities
+subjects:
+  - kind: ServiceAccount
+    name: vmware-system-vmop
+    namespace: {{ .Release.Namespace }}
+---
+# Bound in each namespace of the list, nowhere else.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: vmware-system-vmop-machines
+  labels:
+    {{- include "vmop.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [vmoperator.vmware.com]
+    resources:
+      - virtualmachines
+      - virtualmachineclasses
+      - virtualmachinepublishrequests
+      - virtualmachineservices
+      - virtualmachinesetresourcepolicies
+      - virtualmachinewebconsolerequests
+      - webconsolerequests
+    verbs: [patch, update]
+  - apiGroups: [vmoperator.vmware.com]
+    resources:
+      - virtualmachines/status
+      - virtualmachines/finalizers
+      - virtualmachineclasses/status
+      - virtualmachinepublishrequests/status
+      - virtualmachineservices/status
+      - virtualmachinesetresourcepolicies/status
+      - virtualmachinewebconsolerequests/status
+      - webconsolerequests/status
+    verbs: [patch, update]
+  - apiGroups: [vmoperator.vmware.com]
+    resources: [virtualmachinewebconsolerequests, webconsolerequests]
+    verbs: [delete]
+  - apiGroups: [topology.tanzu.vmware.com]
+    resources: [zones]
+    verbs: [patch, update]
+  - apiGroups: [cns.vmware.com]
+    resources: [storagepolicyusages, storagepolicyusages/status]
+    verbs: [patch, update]
+{{- range .Values.namespaces }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: vmware-system-vmop-machines
+  namespace: {{ . | quote }}
+  labels:
+    {{- include "vmop.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: vmware-system-vmop-machines
+subjects:
+  - kind: ServiceAccount
+    name: vmware-system-vmop
+    namespace: {{ $.Release.Namespace }}
+{{- end }}

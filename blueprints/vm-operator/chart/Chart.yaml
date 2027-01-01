@@ -1,0 +1,30 @@
+apiVersion: v2
+# An operator chart (krateo-blueprints/charts PUBLISHING.md rules 17 and 26). Composition Kind: VmOperator.
+name: vm-operator
+description: "Runs VMware's open-source VM Operator for one vCenter, so that teams can order virtual machines as Kubernetes objects. Community software outside VMware's own platform: we know of no vendor support for running it on an ordinary cluster. Needs cert-manager and an operator image that you build from the vendor's release."
+type: application
+version: CHART_VERSION
+appVersion: "1.10.0"
+home: https://github.com/krateo-blueprints/vmware-blueprint
+icon: https://raw.githubusercontent.com/krateo-platformops/.github/f3ec1b9a1b91c76c58a4957a17c19a72c1e852f1/brand/logo.svg
+keywords:
+  - vmware
+  - vsphere
+  - virtual-machine
+  - operator
+sources:
+  - https://github.com/krateo-blueprints/vmware-blueprint
+annotations:
+  krateo.io/source-repo: https://github.com/krateo-blueprints/vmware-blueprint
+  krateo.io/kind: operator
+  krateo.io/display-name: "VMware virtual machines (operator)"
+  krateo.io/maturity: alpha
+  # The label app.kubernetes.io/name on the Deployment.
+  krateo.io/provides-component: vm-operator
+  krateo.io/manages: vmware
+  krateo.io/install-namespace: vmware-system-vmop
+  krateo.io/setup: "Put the vCenter login in a Secret in the namespace vmware-system-vmop, build the operator image from the vendor's release, then order with the ids of your vCenter."
+  krateo.io/requires-cert-manager: '>= 1.14.0'
+  krateo.io/requires-cert-manager-reason: "cert-manager issues the certificate with which the Kubernetes API reaches the operator."
+  krateo.io/images: |-
+    registry.k8s.io/kubectl:v1.37.0@sha256:5ed410ebac5dc976cc717098994dcdb29bbbd38f6bd65f582311f5be4ba719cf

@@ -1,0 +1,154 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vmware-system-vmop-controller-manager
+  labels:
+    {{- include "vmop.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # Never two at once: it runs without leader election.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "vmop.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "vmop.selector" . | nindent 8 }}
+        krateo.io/composition-id: {{ (.Values.global | default dict).compositionId | default "" | quote }}
+      annotations:
+        # New settings need a new start.
+        checksum/settings: {{ toYaml (dict "vcenter" .Values.vcenter "placement" .Values.placement) | sha256sum }}
+    spec:
+      serviceAccountName: vmware-system-vmop
+      terminationGracePeriodSeconds: 10
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: manager
+          image: {{ required "Enter the image that you built from VM Operator 1.10.0, with its digest. The README says how." .Values.operatorImage | quote }}
+          command:
+            - /manager
+          args:
+            - --metrics-addr=127.0.0.1:8083
+            - --profiler-address=0
+            - --enable-leader-election=false
+          env:
+            {{- range $name, $value := dict
+              "VC_CREDS_SECRET_NAME" .Values.vcenter.loginSecret
+              "NETWORK_PROVIDER" "NAMED"
+              "VSPHERE_NETWORKING" "false"
+              "MAX_CONCURRENT_RECONCILES" "20"
+              "DEPLOYMENT_NAME" "vmware-system-vmop-controller-manager"
+              "WEBHOOK_SERVICE_NAMESPACE" .Release.Namespace
+              "WEBHOOK_SERVICE_NAME" "vmware-system-vmop-webhook-service"
+              "WEBHOOK_SECRET_NAMESPACE" .Release.Namespace
+              "WEBHOOK_SECRET_NAME" "webhook-server-cert"
+              "WEBHOOK_SECRET_VOLUME_MOUNT_PATH" "/etc/vmware/wcp/webhook-certs"
+              "WEBHOOK_SERVICE_CONTAINER_PORT" "9878"
+              "ASYNC_SIGNAL_ENABLED" "true"
+              "ASYNC_CREATE_ENABLED" "true"
+              "SIGUSR2_RESTART_ENABLED" "false"
+              "CRD_CLEANUP_ENABLED" "false"
+              "MEM_STATS_PERIOD" "10m"
+              "FSS_WCP_VMSERVICE_RESIZE_CPU_MEMORY" "true"
+              "FSS_WCP_VMSERVICE_RESIZE" "false"
+              "FSS_WCP_NAMESPACED_VM_CLASS" "true"
+              "FSS_WCP_VM_CLASS_AS_CONFIG" "true"
+              "FSS_WCP_VM_CLASS_AS_CONFIG_DAYNDATE" "true"
+              "FSS_WCP_VM_IMAGE_REGISTRY" "true"
+              "FSS_WCP_VMSERVICE_V1ALPHA2" "true"
+              "FSS_STORAGE_QUOTA_M2" "true"
+              "FSS_WCP_Unified_TKG" "true"
+              "FSS_WCP_WINDOWS_SYSPREP" "true"
+              "FSS_WCP_VMSERVICE_ISO_SUPPORT" "true"
+              "FSS_WCP_INSTANCE_STORAGE" "false"
+              "FSS_WCP_WORKLOAD_DOMAIN_ISOLATION" "false"
+              "FSS_WCP_VMSERVICE_BACKUPRESTORE" "false"
+              "FSS_PODVMONSTRETCHEDSUPERVISOR" "false"
+              "FSS_WCP_TKG_Multiple_CL" "false"
+              "FSS_WCP_VMSERVICE_K8S_WORKLOAD_MGMT_API" "false"
+              "FSS_WCP_MOBILITY_VM_IMPORT_NEW_NET" "false"
+              "FSS_WCP_VMSERVICE_INCREMENTAL_RESTORE" "false"
+              "FSS_WCP_VMSERVICE_BYOK" "false"
+              "FSS_WCP_SUPERVISOR_ASYNC_UPGRADE" "false"
+              "FSS_WCP_VMSERVICE_FAST_DEPLOY" "false"
+            }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_SERVICE_ACCOUNT_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.serviceAccountName
+          ports:
+            - name: webhook-server
+              containerPort: 9878
+            - name: health-probe
+              containerPort: 9445
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health-probe
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1600m
+              memory: 1800Mi
+          volumeMounts:
+            - name: cert
+              mountPath: /etc/vmware/wcp/webhook-certs
+              readOnly: true
+            - name: client-ca
+              mountPath: /etc/vmware/wcp/webhook-certs/client-ca
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            {{- if .Values.vcenter.certificateConfigMap }}
+            - name: vcenter-ca
+              mountPath: /etc/vmware/wcp/tls
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: cert
+          secret:
+            secretName: webhook-server-cert
+        - name: client-ca
+          configMap:
+            name: kube-root-ca.crt
+            items:
+              - key: ca.crt
+                path: ca.crt
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        {{- if .Values.vcenter.certificateConfigMap }}
+        - name: vcenter-ca
+          configMap:
+            name: {{ .Values.vcenter.certificateConfigMap | quote }}
+            items:
+              - key: ca.crt
+                path: vmca.pem
+        {{- end }}

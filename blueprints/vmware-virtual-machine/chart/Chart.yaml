@@ -1,0 +1,30 @@
+apiVersion: v2
+# An outcome (krateo-blueprints/charts PUBLISHING.md rule 17): one short form gives a virtual machine to log in to.
+# Composition Kind: VmwareVirtualMachine in composition.krateo.io.
+name: vmware-virtual-machine
+description: "A Linux virtual machine in your organisation's vCenter that you log in to with your SSH key. Change its size, enlarge its disk or switch it off from the same form. Needs the VM Operator blueprint, which a platform team sets up once per cluster. Backups are not included."
+type: application
+version: CHART_VERSION
+appVersion: CHART_VERSION
+home: https://github.com/krateo-blueprints/vmware-blueprint
+icon: https://raw.githubusercontent.com/krateo-platformops/.github/f3ec1b9a1b91c76c58a4957a17c19a72c1e852f1/brand/logo.svg
+keywords:
+  - vmware
+  - vsphere
+  - virtual-machine
+sources:
+  - https://github.com/krateo-blueprints/vmware-blueprint
+annotations:
+  krateo.io/source-repo: https://github.com/krateo-blueprints/vmware-blueprint
+  krateo.io/kind: outcome
+  krateo.io/display-name: "VMware virtual machine"
+  krateo.io/category: virtual-machine
+  krateo.io/maturity: alpha
+  krateo.io/runs-on: vmware
+  krateo.io/creates: |-
+    1 vmoperator.vmware.com/VirtualMachine
+    1 vmoperator.vmware.com/VirtualMachineClass
+  krateo.io/requires-vm-operator: '>= 0.1.0'
+  krateo.io/requires-vm-operator-reason: "VM Operator creates and changes the machine in vCenter."
+  krateo.io/requires-crd: virtualmachines.vmoperator.vmware.com, zones.topology.tanzu.vmware.com
+  krateo.io/requires-crd-reason: "The machine is described by the first resource. The second says in which namespaces machines are allowed."

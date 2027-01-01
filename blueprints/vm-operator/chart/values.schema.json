@@ -1,0 +1,165 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "VMware virtual machines (operator)",
+  "description": "Connects one vCenter, so that teams can order virtual machines. Order it once per cluster, in the namespace vmware-system-vmop.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "global": {
+      "type": "object",
+      "title": "Global values",
+      "description": "Injected by Krateo at install. Not set by hand.",
+      "additionalProperties": true
+    },
+    "operatorImage": {
+      "type": "string",
+      "title": "Operator image",
+      "description": "The image you built from VM Operator 1.10.0, with its digest, for example registry.example.com/vm-operator:v1.10.0@sha256: and 64 characters. The vendor publishes none. The README says how to build it.",
+      "maxLength": 400,
+      "pattern": "^[a-z0-9][a-z0-9.-]*(:[0-9]+)?(/[a-z0-9][a-z0-9._-]*)*(:[A-Za-z0-9_][A-Za-z0-9_.-]*)?@sha256:[a-f0-9]{64}$",
+      "x-krateo-required-on-create": true
+    },
+    "vcenter": {
+      "type": "object",
+      "title": "vCenter",
+      "description": "The vCenter and how to sign in to it.",
+      "additionalProperties": false,
+      "properties": {
+        "address": {
+          "type": "string",
+          "title": "Address",
+          "description": "Name or IPv4 address without https://, for example vcenter.example.com.",
+          "maxLength": 253,
+          "pattern": "^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$",
+          "x-krateo-required-on-create": true
+        },
+        "port": {
+          "type": "integer",
+          "title": "Port",
+          "description": "Almost always 443.",
+          "minimum": 1,
+          "maximum": 65535,
+          "default": 443
+        },
+        "loginSecret": {
+          "type": "string",
+          "title": "Secret with the login",
+          "description": "Name of an existing Secret in the namespace vmware-system-vmop with the keys username and password. Never enter the password itself.",
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$",
+          "x-krateo-required-on-create": true
+        },
+        "certificateConfigMap": {
+          "type": "string",
+          "title": "ConfigMap with the certificate authority",
+          "description": "Name of an existing ConfigMap in the namespace vmware-system-vmop. Its key ca.crt holds the certificate of the authority that signed vCenter's certificate. Leave it empty if a public authority signed it.",
+          "maxLength": 253,
+          "pattern": "^([a-z0-9]([a-z0-9.-]*[a-z0-9])?)?$"
+        },
+        "skipCertificateCheck": {
+          "type": "boolean",
+          "title": "Don't check vCenter's certificate",
+          "description": "Only for a test: anybody between the cluster and vCenter could then read the login.",
+          "default": false
+        }
+      }
+    },
+    "placement": {
+      "type": "object",
+      "title": "Where the machines go",
+      "description": "The ids of your vCenter. The README shows the commands that print them.",
+      "additionalProperties": false,
+      "properties": {
+        "datacenter": {
+          "type": "string",
+          "title": "Datacenter",
+          "description": "Id of the datacenter, for example datacenter-3.",
+          "pattern": "^datacenter-[0-9]+$",
+          "x-krateo-required-on-create": true
+        },
+        "cluster": {
+          "type": "string",
+          "title": "Cluster",
+          "description": "Id of the cluster of ESXi servers, for example domain-c9.",
+          "pattern": "^domain-c[0-9]+$",
+          "x-krateo-required-on-create": true
+        },
+        "resourcePool": {
+          "type": "string",
+          "title": "Resource pool",
+          "description": "Id of a resource pool in that cluster, for example resgroup-12. Its limits hold for all machines together.",
+          "pattern": "^resgroup-[0-9]+$",
+          "x-krateo-required-on-create": true
+        },
+        "folder": {
+          "type": "string",
+          "title": "Folder",
+          "description": "Id of the folder for the machines, for example group-v42. Give the login rights in this folder only.",
+          "pattern": "^group-v?[0-9]+$",
+          "x-krateo-required-on-create": true
+        },
+        "storagePolicy": {
+          "type": "string",
+          "title": "Storage policy",
+          "description": "Id of the storage policy for the disks, for example 11111111-2222-3333-4444-555555555555. It decides which datastores are used. Can't be changed while machines exist.",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "x-krateo-required-on-create": true
+        },
+        "network": {
+          "type": "string",
+          "title": "Network",
+          "description": "Name of the network for new machines, for example vm-network. Only small letters, digits and hyphens. It must hand out addresses by DHCP.",
+          "maxLength": 40,
+          "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+          "x-krateo-required-on-create": true
+        }
+      }
+    },
+    "images": {
+      "type": "array",
+      "title": "Images",
+      "description": "The images people can choose, from a content library of your vCenter. Each needs cloud-init and VMware Tools. Adding one accepts its licence terms for every machine made from it.",
+      "default": [],
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "What people enter in their order, for example ubuntu-24-04. Small letters, digits and hyphens.",
+            "maxLength": 50,
+            "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
+          },
+          "libraryItem": {
+            "type": "string",
+            "title": "Library item",
+            "description": "Id of the OVF or OVA item in the content library, for example 11111111-2222-3333-4444-555555555555.",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version of the item",
+            "description": "The item's content version in vCenter. Raise it here after the item was updated there.",
+            "minimum": 1,
+            "default": 1
+          }
+        },
+        "required": ["name", "libraryItem"]
+      }
+    },
+    "namespaces": {
+      "type": "array",
+      "title": "Namespaces",
+      "description": "The existing namespaces in which machines may be ordered. The operator gets write rights in these only.",
+      "default": [],
+      "maxItems": 200,
+      "items": {
+        "type": "string",
+        "maxLength": 63,
+        "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
+      }
+    }
+  }
+}

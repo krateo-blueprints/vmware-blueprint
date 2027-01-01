@@ -1,0 +1,10 @@
+# The vCenter and the login that the operator uses. The login is never a value: it stays in a Secret.
+vcenter:
+  port: 443
+  skipCertificateCheck: false
+# Where the machines go. Every team shares it.
+placement: {}
+# The images that people can choose from.
+images: []
+# The namespaces in which machines may be ordered.
+namespaces: []

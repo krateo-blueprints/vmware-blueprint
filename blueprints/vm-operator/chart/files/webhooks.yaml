@@ -1,0 +1,139 @@
+# From VM Operator, Copyright Broadcom, Apache License 2.0. Written by hack/update-vendor-files.py, don't edit.
+mutating:
+- admissionReviewVersions:
+  - v1
+  - v1beta1
+  failurePolicy: Fail
+  name: default.mutating.virtualmachine.v1alpha5.vmoperator.vmware.com
+  rules:
+  - apiGroups:
+    - vmoperator.vmware.com
+    apiVersions:
+    - v1alpha5
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - virtualmachines
+  sideEffects: None
+  path: /default-mutate-vmoperator-vmware-com-v1alpha5-virtualmachine
+validating:
+- admissionReviewVersions:
+  - v1
+  - v1beta1
+  failurePolicy: Fail
+  name: default.validating.virtualmachine.v1alpha5.vmoperator.vmware.com
+  rules:
+  - apiGroups:
+    - vmoperator.vmware.com
+    apiVersions:
+    - v1alpha5
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - virtualmachines
+  sideEffects: None
+  path: /default-validate-vmoperator-vmware-com-v1alpha5-virtualmachine
+- admissionReviewVersions:
+  - v1
+  - v1beta1
+  failurePolicy: Fail
+  name: default.validating.virtualmachineclass.v1alpha5.vmoperator.vmware.com
+  rules:
+  - apiGroups:
+    - vmoperator.vmware.com
+    apiVersions:
+    - v1alpha5
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - virtualmachineclasses
+  sideEffects: None
+  path: /default-validate-vmoperator-vmware-com-v1alpha5-virtualmachineclass
+- admissionReviewVersions:
+  - v1
+  - v1beta1
+  failurePolicy: Fail
+  name: default.validating.virtualmachinepublishrequest.v1alpha5.vmoperator.vmware.com
+  rules:
+  - apiGroups:
+    - vmoperator.vmware.com
+    apiVersions:
+    - v1alpha5
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - virtualmachinepublishrequests
+  sideEffects: None
+  path: /default-validate-vmoperator-vmware-com-v1alpha5-virtualmachinepublishrequest
+- admissionReviewVersions:
+  - v1
+  - v1beta1
+  failurePolicy: Fail
+  name: default.validating.virtualmachineservice.v1alpha5.vmoperator.vmware.com
+  rules:
+  - apiGroups:
+    - vmoperator.vmware.com
+    apiVersions:
+    - v1alpha5
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - virtualmachineservices
+  sideEffects: None
+  path: /default-validate-vmoperator-vmware-com-v1alpha5-virtualmachineservice
+- admissionReviewVersions:
+  - v1
+  - v1beta1
+  failurePolicy: Fail
+  name: default.validating.virtualmachinesetresourcepolicy.v1alpha5.vmoperator.vmware.com
+  rules:
+  - apiGroups:
+    - vmoperator.vmware.com
+    apiVersions:
+    - v1alpha5
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - virtualmachinesetresourcepolicies
+  sideEffects: None
+  path: /default-validate-vmoperator-vmware-com-v1alpha5-virtualmachinesetresourcepolicy
+- admissionReviewVersions:
+  - v1
+  - v1beta1
+  failurePolicy: Fail
+  name: default.validating.virtualmachinewebconsolerequest.v1alpha5.vmoperator.vmware.com
+  rules:
+  - apiGroups:
+    - vmoperator.vmware.com
+    apiVersions:
+    - v1alpha5
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - virtualmachinewebconsolerequests
+  sideEffects: None
+  path: /default-validate-vmoperator-vmware-com-v1alpha5-virtualmachinewebconsolerequest
+- admissionReviewVersions:
+  - v1
+  - v1beta1
+  failurePolicy: Fail
+  name: default.validating.webconsolerequest.v1alpha1.vmoperator.vmware.com
+  rules:
+  - apiGroups:
+    - vmoperator.vmware.com
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - webconsolerequests
+  sideEffects: None
+  path: /default-validate-vmoperator-vmware-com-v1alpha1-webconsolerequest

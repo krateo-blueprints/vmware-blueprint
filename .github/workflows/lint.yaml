@@ -1,0 +1,91 @@
+name: lint
+
+# Checks both charts. Nothing here publishes anything: that is release-oci.yaml for the charts and image.yaml for the operator image.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pinned-uses:
+    uses: krateo-blueprints/charts/.github/workflows/pinned-uses.yaml@b93c2a34f240cbc85e9e3f22e7c8df7d89eba74c # 1.15.2
+
+  # PUBLISHING.md rule 15: values.schema.json documents no default that values.yaml does not apply.
+  chart-defaults:
+    strategy:
+      matrix:
+        chart: [vm-operator, vmware-virtual-machine]
+    uses: krateo-blueprints/charts/.github/workflows/chart-defaults.yaml@b93c2a34f240cbc85e9e3f22e7c8df7d89eba74c # 1.15.2
+    with:
+      working-directory: blueprints/${{ matrix.chart }}/chart
+
+  lint:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        chart: [vm-operator, vmware-virtual-machine]
+    env:
+      BLUEPRINT: blueprints/${{ matrix.chart }}
+      CHART: ${{ matrix.chart }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # The shared checks and the vocabulary, at a commit and never from a branch.
+      - uses: actions/checkout@v7
+        with:
+          repository: krateo-blueprints/charts
+          ref: 99033efd5d93c6b2c2ab4dbac54f48d9dbdddcfc
+          path: .charts
+
+      - uses: azure/setup-helm@v5
+        with:
+          version: v3.19.0
+
+      - name: Stamp, lint and render
+        run: |
+          set -euo pipefail
+          cmp "$BLUEPRINT/compositiondefinition.yaml" "$BLUEPRINT/chart/compositiondefinition.yaml"
+          cp -R "$BLUEPRINT/chart" "$RUNNER_TEMP/chart"
+          sed -i 's/CHART_VERSION/0.0.0/g' "$RUNNER_TEMP/chart/Chart.yaml" "$RUNNER_TEMP/chart/compositiondefinition.yaml"
+          helm lint --strict "$RUNNER_TEMP/chart" -f "$BLUEPRINT/chart/ci/default-values.yaml" --set global.compositionId=r0123456789ab
+          # The kinds that the operator chart brings itself are unknown offline, so they are named here.
+          helm template web-x7k2m "$RUNNER_TEMP/chart" -n team-a -f "$BLUEPRINT/chart/ci/default-values.yaml" \
+            --api-versions topology.tanzu.vmware.com/v1alpha1/AvailabilityZone --api-versions topology.tanzu.vmware.com/v1alpha1/Zone \
+            --api-versions cns.vmware.com/v1alpha2/StoragePolicyUsage --api-versions imageregistry.vmware.com/v1alpha1/ClusterContentLibraryItem \
+            > "$RUNNER_TEMP/render.yaml"
+
+      - name: The Marketplace annotations match the vocabulary and the render
+        run: |
+          set -euo pipefail
+          pip install --quiet pyyaml
+          if [ "$CHART" = vmware-virtual-machine ]; then
+            python3 -I .charts/templates/check_creates.py "$BLUEPRINT/chart/Chart.yaml" "$RUNNER_TEMP/render.yaml"
+          fi
+          python3 -I .charts/templates/check_marketplace.py "$BLUEPRINT/chart/Chart.yaml" .charts/vocabulary/marketplace.yaml "$RUNNER_TEMP/render.yaml"
+
+      - name: The form refuses what is wrong
+        run: |
+          set -euo pipefail
+          refuse() { # text the message must hold, then the arguments
+            local want="$1" out; shift
+            if out="$(helm template web-x "$RUNNER_TEMP/chart" -f "$BLUEPRINT/chart/ci/default-values.yaml" "$@" 2>&1)"; then echo "::error::accepted: $*"; exit 1; fi
+            grep -qF -- "$want" <<< "$out" || { echo "::error::refused for another reason: $*: $out"; exit 1; }
+            echo "refused: $*"
+          }
+          if [ "$CHART" = vm-operator ]; then
+            refuse operatorImage --set operatorImage=registry.example.com/vm-operator:v1.10.0
+            refuse password --set vcenter.password=x
+            refuse address --set vcenter.address=https://vcenter.example.com
+            refuse 'list twice' --set 'namespaces={a,a}'
+          else
+            refuse image --set-string $'image=a\nb: c'
+            refuse sshPublicKey --set-string 'sshPublicKey=-----BEGIN OPENSSH PRIVATE KEY-----'
+            refuse size --set size=huge
+            refuse diskGiB --set diskGiB=5
+          fi

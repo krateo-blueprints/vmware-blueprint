@@ -1,0 +1,52 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "VMware virtual machine",
+  "description": "A Linux machine in your organisation's vCenter. You log in as vmadmin with your SSH key.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "global": {
+      "type": "object",
+      "title": "Global values",
+      "description": "Injected by Krateo at install. Not set by hand.",
+      "additionalProperties": true
+    },
+    "image": {
+      "type": "string",
+      "title": "Image",
+      "description": "Name of an image that your platform team offers, for example ubuntu-24-04. Can't be changed after creation.",
+      "maxLength": 50,
+      "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+      "x-krateo-required-on-create": true
+    },
+    "sshPublicKey": {
+      "type": "string",
+      "title": "SSH public key",
+      "description": "The public half of your key, for example the content of id_ed25519.pub. Never paste a private key. It is used at the first start only: change it later on the machine itself.",
+      "maxLength": 1500,
+      "pattern": "^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp256) [A-Za-z0-9+/]+={0,2}( [A-Za-z0-9@._-]+)?$",
+      "x-krateo-required-on-create": true
+    },
+    "size": {
+      "type": "string",
+      "title": "Size",
+      "description": "small: 2 processors and 2 GiB of memory. medium: 2 processors and 8 GiB. large: 4 processors and 16 GiB. To change it, switch the machine off first.",
+      "enum": ["small", "medium", "large"],
+      "default": "small"
+    },
+    "diskGiB": {
+      "type": "integer",
+      "title": "Disk (GiB)",
+      "description": "Size of the disk, at least as large as the image's own. It can grow while the machine is off, never shrink. It is deleted with the machine, and there is no backup.",
+      "minimum": 10,
+      "maximum": 2000,
+      "default": 20
+    },
+    "poweredOn": {
+      "type": "boolean",
+      "title": "Switched on",
+      "description": "Switch it off to shut the machine down. If it hasn't shut down after five minutes, its power is cut. The disk stays.",
+      "default": true
+    }
+  }
+}

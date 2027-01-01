@@ -1,0 +1,109 @@
+{{- $name := include "vm.name" . }}
+{{- $ns := .Release.Namespace }}
+{{- $image := required "Enter the name of an image that your platform team offers, for example ubuntu-24-04." .Values.image }}
+{{- $key := required "Paste your SSH public key, for example the content of id_ed25519.pub." .Values.sshPublicKey }}
+{{- $size := index (dict
+  "small" (dict "cpus" 2 "memory" "2Gi")
+  "medium" (dict "cpus" 2 "memory" "8Gi")
+  "large" (dict "cpus" 4 "memory" "16Gi")
+) .Values.size }}
+{{- $class := printf "%s-%s" $name .Values.size }}
+{{- $disk := int64 .Values.diskGiB }}
+{{- /* `helm template` sees no cluster: then nothing is looked up, and the network has an invented name. */}}
+{{- $network := "vm-network" }}
+{{- if lookup "v1" "ServiceAccount" $ns "default" }}
+  {{- if not (lookup "apiextensions.k8s.io/v1" "CustomResourceDefinition" "" "zones.topology.tanzu.vmware.com") }}
+    {{- fail "VM Operator isn't set up in this cluster. Ask your platform team for the VM Operator blueprint." }}
+  {{- end }}
+  {{- $zone := lookup "topology.tanzu.vmware.com/v1alpha1" "Zone" $ns "vmware" }}
+  {{- $old := lookup "vmoperator.vmware.com/v1alpha5" "VirtualMachine" $ns $name }}
+  {{- if $old }}
+    {{- /* An existing machine keeps its network, also when the platform team has chosen another one for new machines. */}}
+    {{- $network = (first $old.spec.network.interfaces).network.name }}
+    {{- if ne $old.spec.image.name (printf "vmi-%s" $image) }}
+      {{- fail "The image can't change after creation. Put the old one back, or order a new machine." }}
+    {{- end }}
+    {{- $was := index ($old.metadata.annotations | default dict) "vmware.krateo.io/disk-gib" | default "0" | int64 }}
+    {{- if lt $disk $was }}
+      {{- fail "A disk can't shrink. Enter its old size or a larger one." }}
+    {{- end }}
+    {{- $changed := or (ne $old.spec.className $class) (gt $disk $was) }}
+    {{- /* Ordered off isn't off yet: the machine may still be shutting down. */}}
+    {{- $on := or (ne ($old.spec.powerState | default "PoweredOn") "PoweredOff") (eq (($old.status | default dict).powerState | default "") "PoweredOn") }}
+    {{- if and $changed .Values.poweredOn $on }}
+      {{- fail "Size and disk can only change while the machine is off. Put the old values back and switch it off. Once it is off, enter the new values and switch it on." }}
+    {{- end }}
+  {{- else }}
+    {{- if not $zone }}
+      {{- fail "Virtual machines aren't allowed in this namespace yet. Ask your platform team to add it to the list in the VM Operator blueprint." }}
+    {{- end }}
+    {{- $network = index ($zone.metadata.annotations | default dict) "vmware.krateo.io/network" | default "" }}
+    {{- if not $network }}
+      {{- fail "This namespace was prepared without a network for machines. Ask your platform team to set it up with the VM Operator blueprint." }}
+    {{- end }}
+    {{- if not (lookup "vmoperator.vmware.com/v1alpha5" "ClusterVirtualMachineImage" "" (printf "vmi-%s" $image)) }}
+      {{- fail "Your platform team doesn't offer this image. This command lists the images: kubectl get clustervirtualmachineimages.v1alpha5.vmoperator.vmware.com" }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+apiVersion: vmoperator.vmware.com/v1alpha5
+kind: VirtualMachineClass
+metadata:
+  name: {{ $class }}
+  labels:
+    {{- include "vm.labels" . | nindent 4 }}
+spec:
+  hardware:
+    cpus: {{ $size.cpus }}
+    memory: {{ $size.memory }}
+---
+apiVersion: vmoperator.vmware.com/v1alpha5
+kind: VirtualMachine
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "vm.labels" . | nindent 4 }}
+  annotations:
+    vmware.krateo.io/disk-gib: {{ $disk | quote }}
+spec:
+  className: {{ $class }}
+  image:
+    kind: ClusterVirtualMachineImage
+    name: {{ printf "vmi-%s" $image | quote }}
+  # The storage policy that the platform team chose in the VM Operator blueprint.
+  storageClass: vmware-vm-storage
+  powerState: {{ ternary "PoweredOn" "PoweredOff" .Values.poweredOn }}
+  powerOffMode: TrySoft
+  # Ready means that the machine has started and set itself up: it then reports guestinfo.krateo-ready, see write_files below.
+  # Not guestHeartbeat: VM Operator 1.10.0 doesn't read the heartbeat from vCenter, so with it a machine never becomes Ready.
+  readinessProbe:
+    guestInfo:
+      - key: krateo-ready
+        value: ^true$
+  network:
+    interfaces:
+      - name: eth0
+        network:
+          name: {{ $network | quote }}
+        dhcp4: true
+  advanced:
+    bootDiskCapacity: {{ printf "%dGi" $disk }}
+  bootstrap:
+    cloudInit:
+      cloudConfig:
+        ssh_pwauth: false
+        users:
+          - name: vmadmin
+            shell: /bin/bash
+            sudo: ALL=(ALL) NOPASSWD:ALL
+            lock_passwd: true
+            ssh_authorized_keys:
+              - {{ $key | quote }}
+        # cloud-init runs this at the end of every start. vmtoolsd belongs to VMware Tools (open-vm-tools).
+        write_files:
+          - path: /var/lib/cloud/scripts/per-boot/krateo-ready.sh
+            owner: root:root
+            permissions: "0755"
+            content: |
+              #!/bin/sh
+              exec vmtoolsd --cmd 'info-set guestinfo.krateo-ready true'

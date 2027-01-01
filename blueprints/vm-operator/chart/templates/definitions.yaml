@@ -1,0 +1,15 @@
+{{- /* The vendor's definitions. They stay when the order is deleted: deleting a definition deletes every object of its kind. */ -}}
+{{- range $path, $_ := .Files.Glob "files/crds/*.yaml" }}
+{{- $crd := $.Files.Get $path | fromYaml }}
+{{- $a := $crd.metadata.annotations | default dict }}
+{{- $_ := set $a "helm.sh/resource-policy" "keep" }}
+{{- with $crd.spec.conversion }}
+{{- if .webhook }}
+{{- $_ := set $a "cert-manager.io/inject-ca-from" (printf "%s/vmware-system-vmop-serving-cert" $.Release.Namespace) }}
+{{- $_ := set .webhook.clientConfig.service "namespace" $.Release.Namespace }}
+{{- end }}
+{{- end }}
+{{- $_ := set $crd.metadata "annotations" $a }}
+---
+{{ toYaml $crd }}
+{{- end }}
