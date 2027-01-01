@@ -10,7 +10,9 @@ timestamp: 2027-01-01T00:00:00+00:00
 
 The vendor tests new versions on its own platform only, so every update is work of our own:
 
-1. **Image:** set the new tag's commit in [image/Dockerfile](../image/Dockerfile), check the Go version in the vendor's `go.mod`, build, and push.
+1. **Image:** set the new tag's commit in [image/Dockerfile](../image/Dockerfile), check the Go version in the vendor's `go.mod`,
+   merge, run the workflow `image` on main with the new tag, and put the new digest into `deployment.yaml` and the chart's `krateo.io/images`. A security
+   fix in Go or in the base image needs the same steps, with the next number at the end of the tag.
 2. **Licence:** compare `LICENSE.txt` and `NOTICE.txt` with `files/third-party` in the chart.
 3. **Definitions and webhooks:** download the new manifest and run `hack/update-vendor-files.py MANIFEST blueprints/vm-operator/chart
    --accept-new-manifest`. It stops at every kind or webhook it doesn't know. Put the manifest's new checksum into the script.

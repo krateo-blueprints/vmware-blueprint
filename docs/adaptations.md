@@ -31,5 +31,5 @@ storage, and volumes on machines. The disk of a machine is part of the machine.
 
 The vendor's repository has tags but no published image. The only public image we found belongs to the tests of Cluster API Provider vSphere, and its
 maintainers write that it is not designed for production use. So [image/Dockerfile](../image/Dockerfile) builds the vendor's release from its commit,
-without changes. The licence (Apache 2.0) allows building, hosting and passing on the image, as long as the licence and the notice go with it; they are
+without changes, and [image.yaml](../.github/workflows/image.yaml) publishes it as `ghcr.io/krateo-blueprints/vm-operator`. The licence (Apache 2.0) allows building, hosting and passing on the image, as long as the licence and the notice go with it; they are
 in `/licenses`. It grants no right to the vendor's trademarks and gives no warranty.

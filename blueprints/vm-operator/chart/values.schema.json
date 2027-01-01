@@ -14,10 +14,9 @@
     "operatorImage": {
       "type": "string",
       "title": "Operator image",
-      "description": "The image you built from VM Operator 1.10.0, with its digest, for example registry.example.com/vm-operator:v1.10.0@sha256: and 64 characters. The vendor publishes none. The README says how to build it.",
+      "description": "Leave it empty to use the image that this blueprint brings, built from VMware's source without changes. To use your own copy of VM Operator 1.10.0, enter its full address, which ends in @sha256: and 64 characters.",
       "maxLength": 400,
-      "pattern": "^[a-z0-9][a-z0-9.-]*(:[0-9]+)?(/[a-z0-9][a-z0-9._-]*)*(:[A-Za-z0-9_][A-Za-z0-9_.-]*)?@sha256:[a-f0-9]{64}$",
-      "x-krateo-required-on-create": true
+      "pattern": "^([a-z0-9][a-z0-9.-]*(:[0-9]+)?(/[a-z0-9][a-z0-9._-]*)*(:[A-Za-z0-9_][A-Za-z0-9_.-]*)?@sha256:[a-f0-9]{64})?$"
     },
     "vcenter": {
       "type": "object",

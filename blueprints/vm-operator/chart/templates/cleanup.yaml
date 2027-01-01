@@ -2,7 +2,7 @@
 Runs before Helm deletes anything. Zones and image records carry a finalizer that only the running operator removes, and a machine
 whose operator is gone can't be deleted any more. So: no deletion while machines exist, then zones and records first.
 */ -}}
-{{- $image := "registry.k8s.io/kubectl:v1.37.0@sha256:5ed410ebac5dc976cc717098994dcdb29bbbd38f6bd65f582311f5be4ba719cf" }}
+{{- $image := "registry.k8s.io/kubectl@sha256:5ed410ebac5dc976cc717098994dcdb29bbbd38f6bd65f582311f5be4ba719cf" }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:

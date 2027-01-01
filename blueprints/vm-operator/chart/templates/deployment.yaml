@@ -32,7 +32,8 @@ spec:
           type: RuntimeDefault
       containers:
         - name: manager
-          image: {{ required "Enter the image that you built from VM Operator 1.10.0, with its digest. The README says how." .Values.operatorImage | quote }}
+          # v1.10.0-1. Without the tag, because the release check reads an address with a digest only in this form.
+          image: {{ .Values.operatorImage | default "ghcr.io/krateo-blueprints/vm-operator@sha256:2103a87ac8ec2a0dd54360a5f7b6a9277343555fb3ae561a8baf73e131cffeac" | quote }}
           command:
             - /manager
           args:

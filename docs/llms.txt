@@ -6,4 +6,4 @@ Community software outside VMware's platform, no vendor support known. Level alp
 
 - blueprints/NAME/chart holds each chart, blueprints/NAME/README.md its instructions
 - files/crds and files/webhooks.yaml in vm-operator are written by hack/update-vendor-files.py, never by hand
-- image/Dockerfile builds the operator image; the vendor publishes none
+- image/Dockerfile builds ghcr.io/krateo-blueprints/vm-operator; the vendor publishes no image

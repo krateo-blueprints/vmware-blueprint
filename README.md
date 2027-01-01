@@ -17,8 +17,8 @@ permanent adaptations ([docs/adaptations.md](docs/adaptations.md)), which have t
 **Level: alpha. Not tested with a real vCenter.** The list of what a simulator can't show is in
 [docs/not-tested.md](docs/not-tested.md).
 
-**The vendor publishes no image of the operator.** You build it from the vendor's release with [image/Dockerfile](image/Dockerfile) and keep
-it in your own registry.
+**The vendor publishes no image of the operator.** This repository builds it from the vendor's source without changes, with
+[image/Dockerfile](image/Dockerfile), and publishes it as `ghcr.io/krateo-blueprints/vm-operator`. You can use your own copy instead.
 
 ## Documentation
 
