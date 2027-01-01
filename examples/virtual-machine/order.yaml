@@ -1,4 +1,4 @@
-apiVersion: composition.krateo.io/v0-1-0 # the chart's version, dots as dashes
+apiVersion: composition.krateo.io/v0-1-1 # the chart's version, dots as dashes
 kind: VmwareVirtualMachine
 metadata:
   name: my-machine

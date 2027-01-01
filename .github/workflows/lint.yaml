@@ -50,9 +50,14 @@ jobs:
       - name: Stamp, lint and render
         run: |
           set -euo pipefail
-          cmp "$BLUEPRINT/compositiondefinition.yaml" "$BLUEPRINT/chart/compositiondefinition.yaml"
+          # An operator ships no CompositionDefinition: that is how the release puts it into the index of operators (PUBLISHING.md rule 2).
+          if [ "$CHART" = vm-operator ]; then
+            [ -z "$(find "$BLUEPRINT" -name 'compositiondefinition*')" ] || { echo "::error::vm-operator must not ship a CompositionDefinition"; exit 1; }
+          else
+            cmp "$BLUEPRINT/compositiondefinition.yaml" "$BLUEPRINT/chart/compositiondefinition.yaml"
+          fi
           cp -R "$BLUEPRINT/chart" "$RUNNER_TEMP/chart"
-          sed -i 's/CHART_VERSION/0.0.0/g' "$RUNNER_TEMP/chart/Chart.yaml" "$RUNNER_TEMP/chart/compositiondefinition.yaml"
+          sed -i 's/CHART_VERSION/0.0.0/g' "$RUNNER_TEMP/chart/Chart.yaml"
           helm lint --strict "$RUNNER_TEMP/chart" -f "$BLUEPRINT/chart/ci/default-values.yaml" --set global.compositionId=r0123456789ab
           # The kinds that the operator chart brings itself are unknown offline, so they are named here.
           helm template web-x7k2m "$RUNNER_TEMP/chart" -n team-a -f "$BLUEPRINT/chart/ci/default-values.yaml" \
